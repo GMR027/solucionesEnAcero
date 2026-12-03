@@ -57,6 +57,42 @@
   &__ayuda { font-size: 0.8rem; color: var(--texto-suave); }
 }
 
+.campo--casilla {
+  .casilla {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    cursor: pointer;
+    font-size: 0.9rem;
+    line-height: 1.4;
+
+    input[type="checkbox"] {
+      flex-shrink: 0;
+      width: 1.1rem;
+      height: 1.1rem;
+      margin-top: 0.15rem;
+      accent-color: var(--acento);
+    }
+
+    strong { display: block; font-weight: 600; }
+    small { display: block; color: var(--texto-suave); font-size: 0.8rem; }
+  }
+}
+
+.enlace-boton {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--acento);
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+
+  &:hover { color: var(--acento-claro); }
+}
+
 .alerta {
   margin-bottom: 1rem;
   padding: 0.85rem 1rem;

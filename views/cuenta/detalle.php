@@ -74,8 +74,13 @@ include __DIR__ . '/../templates/cuenta-header.php';
         </div>
         <dl class="resumen__importes">
           <div><dt>Subtotal</dt><dd><?= dinero($pedido->subtotal) ?></dd></div>
-          <?php if ($pedido->descuento > 0): ?><div><dt>Descuento</dt><dd>−<?= dinero($pedido->descuento) ?></dd></div><?php endif; ?>
-          <div><dt>IVA</dt><dd><?= dinero($pedido->iva) ?></dd></div>
+          <?php if ($pedido->descuento > 0): ?>
+            <div><dt>Descuento<?= $pedido->descuento_pct > 0 ? ' (' . number_format($pedido->descuento_pct, 2) . ' %)' : '' ?></dt><dd>−<?= dinero($pedido->descuento) ?></dd></div>
+          <?php endif; ?>
+          <?php if ($pedido->aplica_iva): ?>
+            <div><dt>Importe sin IVA</dt><dd><?= dinero($pedido->subtotal - $pedido->descuento) ?></dd></div>
+            <div><dt>IVA (<?= (int) \Model\Pedido::IVA ?> %)</dt><dd><?= dinero($pedido->iva) ?></dd></div>
+          <?php endif; ?>
           <div class="resumen__total"><dt>Total</dt><dd><?= dinero($pedido->total) ?></dd></div>
         </dl>
       </div>
@@ -87,6 +92,7 @@ include __DIR__ . '/../templates/cuenta-header.php';
             <div><dt>Estado</dt><dd><?php include __DIR__ . '/../templates/insignia-estado.php'; ?></dd></div>
             <div><dt>Folio</dt><dd><?= s($pedido->folio) ?></dd></div>
             <div><dt>Fecha</dt><dd><?= s(fecha($pedido->fecha)) ?></dd></div>
+            <div><dt>Factura</dt><dd><?= $pedido->aplica_iva ? 'Solicitada (con IVA)' : 'No solicitada (sin IVA)' ?></dd></div>
             <?php if ($entrega['ubicacion']): ?><div><dt>Ubicación de entrega</dt><dd><?= s($entrega['ubicacion']) ?></dd></div><?php endif; ?>
             <?php if ($entrega['sucursal']): ?><div><dt>Sucursal de entrega</dt><dd><?= s($entrega['sucursal']) ?></dd></div><?php endif; ?>
             <?php if ($venta): ?>

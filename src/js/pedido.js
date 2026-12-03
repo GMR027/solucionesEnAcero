@@ -4,12 +4,20 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!formulario) return;
 
   const iva = Number(formulario.dataset.iva || 16);
+  const descuentoPct = Math.min(100, Math.max(0, Number(formulario.dataset.descuentoPct || 0)));
   const lineas = [...formulario.querySelectorAll('[data-linea]')];
   const moneda = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
   const barra = document.querySelector('[data-barra-total]');
   const salida = (sel) => formulario.querySelector(sel);
   const escribir = (sel, texto) => document.querySelectorAll(sel).forEach((el) => { el.textContent = texto; });
   const redondear = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+  const casillaFactura = formulario.querySelector('[data-solicitar-factura]');
+  const filaBase = formulario.querySelector('[data-fila-base]');
+  const filaIva = formulario.querySelector('[data-fila-iva]');
+  const filaDescuento = formulario.querySelector('[data-fila-descuento]');
+  const modalFiscal = document.getElementById('modal-fiscal');
+  let datosFiscalesListos = formulario.dataset.fiscalCompleto === '1';
 
   const disponibleDe = (linea) => {
     const valor = Number.parseInt(linea.dataset.disponible, 10);
@@ -42,6 +50,15 @@ document.addEventListener('DOMContentLoaded', () => {
     return final;
   };
 
+  const conFactura = () => !!(casillaFactura && casillaFactura.checked);
+
+  const mostrarFilasFactura = () => {
+    const con = conFactura();
+    if (filaBase) filaBase.hidden = !con;
+    if (filaIva) filaIva.hidden = !con;
+    return con;
+  };
+
   const actualizar = () => {
     let subtotal = 0;
     let piezas = 0;
@@ -58,14 +75,76 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     subtotal = redondear(subtotal);
-    const impuesto = redondear(subtotal * iva / 100);
+    const descuento = descuentoPct > 0 ? redondear(subtotal * descuentoPct / 100) : 0;
+    const base = redondear(subtotal - descuento);
+    const con = mostrarFilasFactura();
+    const impuesto = con ? redondear(base * iva / 100) : 0;
+
     escribir('[data-total-piezas]', piezas);
-    salida('[data-subtotal]').textContent = moneda.format(subtotal);
-    salida('[data-iva-monto]').textContent = moneda.format(impuesto);
-    escribir('[data-total]', moneda.format(redondear(subtotal + impuesto)));
+    const subtotalEl = salida('[data-subtotal]');
+    if (subtotalEl) subtotalEl.textContent = moneda.format(subtotal);
+    if (filaDescuento) {
+      const descuentoEl = salida('[data-descuento-monto]');
+      if (descuentoEl) descuentoEl.textContent = descuento > 0 ? '−' + moneda.format(descuento) : moneda.format(0);
+    }
+    if (filaBase) {
+      const baseEl = salida('[data-base]');
+      if (baseEl) baseEl.textContent = moneda.format(base);
+    }
+    const ivaEl = salida('[data-iva-monto]');
+    if (ivaEl) ivaEl.textContent = moneda.format(impuesto);
+    escribir('[data-total]', moneda.format(redondear(base + impuesto)));
     if (barra) barra.classList.toggle('is-visible', piezas > 0);
-    salida('[data-enviar]').disabled = piezas === 0;
+    const enviar = salida('[data-enviar]');
+    if (enviar) enviar.disabled = piezas === 0;
   };
+
+  const abrirModalFiscal = () => {
+    if (!modalFiscal || modalFiscal.open) return;
+    modalFiscal.showModal();
+    document.body.classList.add('menu-abierto');
+  };
+
+  if (casillaFactura) {
+    casillaFactura.addEventListener('change', () => {
+      if (casillaFactura.checked && !datosFiscalesListos) {
+        abrirModalFiscal();
+      }
+      actualizar();
+    });
+  }
+
+  if (modalFiscal) {
+    const botonGuardar = modalFiscal.querySelector('[data-guardar-fiscal]');
+    if (botonGuardar) {
+      botonGuardar.addEventListener('click', () => {
+        const campos = [...modalFiscal.querySelectorAll('[data-fiscal-modal]')];
+        if (!campos.every((campo) => campo.reportValidity())) return;
+
+        campos.forEach((campo) => {
+          const clave = campo.dataset.fiscalModal;
+          const oculto = formulario.querySelector('[data-fiscal-hidden="' + clave + '"]');
+          if (oculto) oculto.value = campo.value.trim();
+        });
+
+        datosFiscalesListos = true;
+        modalFiscal.close();
+        actualizar();
+      });
+    }
+
+    modalFiscal.addEventListener('close', () => {
+      if (casillaFactura && casillaFactura.checked && !datosFiscalesListos) {
+        casillaFactura.checked = false;
+        actualizar();
+      }
+    });
+
+    if (formulario.dataset.abrirModalFiscal === '1'
+        || (casillaFactura && casillaFactura.checked && !datosFiscalesListos)) {
+      abrirModalFiscal();
+    }
+  }
 
   lineas.forEach((linea) => {
     const entrada = linea.querySelector('[data-cantidad]');
@@ -129,7 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Evita doble envio
     const boton = salida('[data-enviar]');
-    setTimeout(() => { boton.disabled = true; }, 0);
+    if (boton) setTimeout(() => { boton.disabled = true; }, 0);
   });
 
   actualizar();

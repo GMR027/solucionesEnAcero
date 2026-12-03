@@ -55,6 +55,7 @@ $entrega = \Model\Pedido::desglosarEntrega($pedido->comentarios);
   <div class="bloque">
     <h2>Cliente</h2>
     <div><strong><?= s(cliente()['nombre'] ?? '') ?></strong></div>
+    <div><strong>Factura:</strong> <?= $pedido->aplica_iva ? 'Solicitada (con IVA)' : 'No solicitada (sin IVA)' ?></div>
   </div>
 
   <?php if ($entrega['ubicacion'] || $entrega['sucursal']): ?>
@@ -87,8 +88,13 @@ $entrega = \Model\Pedido::desglosarEntrega($pedido->comentarios);
 
     <table class="totales">
       <tr><td>Subtotal</td><td class="num"><?= dinero($pedido->subtotal) ?></td></tr>
-      <?php if ($pedido->descuento > 0): ?><tr><td>Descuento</td><td class="num">−<?= dinero($pedido->descuento) ?></td></tr><?php endif; ?>
-      <tr><td>IVA</td><td class="num"><?= dinero($pedido->iva) ?></td></tr>
+      <?php if ($pedido->descuento > 0): ?>
+        <tr><td>Descuento<?= $pedido->descuento_pct > 0 ? ' (' . number_format($pedido->descuento_pct, 2) . ' %)' : '' ?></td><td class="num">−<?= dinero($pedido->descuento) ?></td></tr>
+      <?php endif; ?>
+      <?php if ($pedido->aplica_iva): ?>
+        <tr><td>Importe sin IVA</td><td class="num"><?= dinero($pedido->subtotal - $pedido->descuento) ?></td></tr>
+        <tr><td>IVA (<?= (int) \Model\Pedido::IVA ?> %)</td><td class="num"><?= dinero($pedido->iva) ?></td></tr>
+      <?php endif; ?>
       <tr class="total"><td>Total</td><td class="num"><?= dinero($pedido->total) ?></td></tr>
     </table>
   </div>

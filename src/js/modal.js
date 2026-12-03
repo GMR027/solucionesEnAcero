@@ -13,9 +13,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Cerrar con el boton
     modal.querySelectorAll('[data-cerrar-modal]').forEach((b) => b.addEventListener('click', () => modal.close()));
 
-    // Cerrar al hacer clic en el fondo
+    // Cerrar al hacer clic en el fondo. Los formularios fiscales no se cierran
+    // así para no perder lo capturado por un clic accidental.
     modal.addEventListener('click', (e) => {
-      if (e.target === modal) modal.close();
+      if (e.target === modal && !modal.classList.contains('modal--fiscal')) modal.close();
     });
 
     // Esc lo maneja el navegador; solo liberamos el scroll

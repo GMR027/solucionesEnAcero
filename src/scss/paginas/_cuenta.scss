@@ -397,6 +397,9 @@
 .resumen__importes {
   margin: 0;
 
+  // El display:flex de las filas pisa el [hidden] nativo; lo devolvemos.
+  [hidden] { display: none !important; }
+
   div {
     display: flex;
     justify-content: space-between;

@@ -53,6 +53,7 @@ class Pedido extends ModeloDB
     public string $fecha = '';
     public string $estado = 'pendiente';
     public float $subtotal = 0;
+    public float $descuento_pct = 0;
     public float $descuento = 0;
     public float $iva = 0;
     public float $total = 0;
@@ -225,21 +226,16 @@ class Pedido extends ModeloDB
         ];
     }
 
-    /** Crea el pedido. Devuelve el id o null (ver errores()). */
-    public static function crear(
-        Cliente $cliente,
-        array $lineas,
-        string $comentarios,
-        string $sucursal = '',
-        string $ubicacion = self::UBICACION_POR_DEFECTO
-    ): ?int {
-        self::$errores = [];
+    /** @return string[] errores de los renglones del pedido */
+    public static function validarLineas(array $lineas): array
+    {
+        $errores = [];
 
         if (!$lineas) {
-            self::$errores[] = 'Agrega al menos un producto a tu pedido.';
+            $errores[] = 'Agrega al menos un producto a tu pedido.';
         }
         if (count($lineas) > self::MAX_RENGLONES) {
-            self::$errores[] = 'El pedido tiene demasiados productos.';
+            $errores[] = 'El pedido tiene demasiados productos.';
         }
         foreach ($lineas as $linea) {
             $cantidad = (int) $linea['cantidad'];
@@ -248,18 +244,34 @@ class Pedido extends ModeloDB
             $unidad = (string) ($linea['producto']->unidad ?? 'pza');
 
             if ($disponible < 1) {
-                self::$errores[] = "El producto «{$nombre}» no está disponible por el momento.";
+                $errores[] = "El producto «{$nombre}» no está disponible por el momento.";
             } elseif ($cantidad > $disponible) {
-                self::$errores[] = "Solo puedes comprar {$disponible} {$unidad} de «{$nombre}»; pediste {$cantidad}.";
+                $errores[] = "Solo puedes comprar {$disponible} {$unidad} de «{$nombre}»; pediste {$cantidad}.";
             }
         }
+
+        return $errores;
+    }
+
+    /** Crea el pedido. Devuelve el id o null (ver errores()). */
+    public static function crear(
+        Cliente $cliente,
+        array $lineas,
+        string $comentarios,
+        string $sucursal = '',
+        string $ubicacion = self::UBICACION_POR_DEFECTO,
+        bool $solicitaFactura = false
+    ): ?int {
+        self::$errores = self::validarLineas($lineas);
         $comentarios = trim(mb_substr($comentarios, 0, self::MAX_COMENTARIOS));
         $comentarios = self::componerEntrega($comentarios, $sucursal, $ubicacion);
         if (self::$errores) {
             return null;
         }
 
-        $totales = self::calcular($lineas);
+        $descuentoPct = min(100, max(0, $cliente->descuento_pct));
+        $aplicaIva = $solicitaFactura ? 1 : 0;
+        $totales = self::calcular($lineas, $descuentoPct, (bool) $aplicaIva);
         $empresa = empresaId();
         $condiciones = static::fila(
             'SELECT condiciones_envio, condiciones_compra FROM empresas WHERE id = ?',
@@ -280,10 +292,11 @@ class Pedido extends ModeloDB
                     "INSERT INTO pedidos (folio, empresa_id, cliente_id, usuario_id, origen, fecha, estado,
                                           subtotal, descuento_pct, descuento, aplica_iva, iva, total,
                                           condiciones_envio, condiciones_compra, comentarios)
-                     VALUES (?, ?, ?, NULL, 'portal', CURDATE(), 'pendiente', ?, 0, ?, 1, ?, ?, ?, ?, ?)",
-                    'siiddddsss',
-                    [$folio, $empresa, $cliente->id, $totales['subtotal'], $totales['descuento'],
-                     $totales['iva'], $totales['total'], $envio, $compra, $comentarios]
+                     VALUES (?, ?, ?, NULL, 'portal', CURDATE(), 'pendiente', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    'siidddiddsss',
+                    [$folio, $empresa, $cliente->id, $totales['subtotal'], $descuentoPct,
+                     $totales['descuento'], $aplicaIva, $totales['iva'], $totales['total'],
+                     $envio, $compra, $comentarios]
                 );
                 $pedidoId = (int) $db->insert_id;
 

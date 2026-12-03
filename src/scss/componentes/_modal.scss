@@ -133,6 +133,11 @@
   width: min(100% - 1.5rem, 28rem);
 }
 
+// Datos fiscales para facturar
+.modal--fiscal {
+  width: min(100% - 1.5rem, 40rem);
+}
+
 .modal__acciones {
   display: flex;
   flex-wrap: wrap;

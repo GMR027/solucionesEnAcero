@@ -75,6 +75,15 @@ Usa la BD de **cotizaciones** (contrato en `cotizaciones/GUIA.md`, "Pedidos y po
 - **Acceso:** `clientes.email` + `clientes.portal_contrasena` (bcrypt). El administrador da el acceso desde cotizaciones.
 - **Pedidos:** se insertan en `pedidos`/`pedido_detalles` con `origen='portal'`, `estado='pendiente'`, precio de lista
   e importes iguales a `Cotizaciones::calcular`. El administrador los cotiza/vende desde `/admin/pedidos`.
+- **Descuento de cliente:** se lee `clientes.descuento_pct` y se aplica como descuento global del pedido
+  (`pedidos.descuento_pct` y `pedidos.descuento`). La fila «Descuento» solo se muestra cuando es mayor a 0.
+- **Factura e IVA:** la casilla «Solicitar factura» define `pedidos.aplica_iva`. Sin marcarla, la venta es sin IVA
+  (`iva = 0`); al marcarla se muestra el desglose con IVA 16 %. El pedido guarda el importe con la base ya
+  descontada y el IVA correspondiente.
+- **Datos fiscales:** si el cliente pide factura y su ficha no tiene RFC, razón social, código postal, régimen
+  fiscal o uso del CFDI, el portal abre un modal para capturarlos y actualiza `clientes` (mismos campos que usa
+  el panel de cotizaciones). El admin también puede editarlos desde la ficha del cliente y cambiar la casilla
+  de factura al editar el pedido.
 - **Existencias:** el portal limita cada producto a `productos.stock` y rechaza en el servidor cualquier cantidad
   mayor. Los productos agotados se atenúan y sus controles se deshabilitan; la cantidad disponible solo aparece
   en la alerta cuando se intenta exceder. El inventario no se descuenta hasta que el administrador marca el pedido
@@ -101,7 +110,8 @@ Configuracion (`includes/.env`, ver `includes/.env.example`):
 
 1. En cotizaciones: `PORTAL_DB_PASSWORD=... scripts/crear_usuario_portal.sh` crea el usuario MySQL
    `portal_soluciones` con permisos por columna (sin costos ni datos internos; lee `stock` solo para validar
-   cantidades). Si el usuario ya existia, hay que volver a ejecutarlo o darle `SELECT (stock)` en `productos`.
+   cantidades, el descuento global y los datos fiscales del cliente, y actualiza estos últimos cuando pide
+   factura). Si el usuario ya existía, hay que volver a ejecutarlo para aplicar los permisos nuevos.
 2. Generar el secreto compartido (`openssl rand -hex 32`) y ponerlo en ambos lados:
    `PORTAL_FOTOS_SECRETO` aqui y `secrets.portalFotosSecreto` en el Helm de cotizaciones.
 3. `DB_*` con ese usuario, `EMPRESA_ID=1` y `COTIZACIONES_URL`

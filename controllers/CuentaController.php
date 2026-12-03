@@ -39,6 +39,10 @@ class CuentaController
         $sucursal = '';
         $ubicacion = Pedido::UBICACION_POR_DEFECTO;
         $errores = [];
+        $erroresFiscales = [];
+        $solicitaFactura = false;
+        $fiscal = $cliente->datosFiscales();
+        $abrirModalFiscal = false;
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             verificarCsrf();
@@ -46,15 +50,38 @@ class CuentaController
             $comentarios = (string) ($_POST['comentarios'] ?? '');
             $sucursal = (string) ($_POST['sucursal'] ?? '');
             $ubicacion = Pedido::normalizarUbicacion((string) ($_POST['ubicacion'] ?? ''));
-            $lineas = Pedido::lineasDesdeFormulario($cantidades, $disponibles);
+            $solicitaFactura = !empty($_POST['solicitar_factura']);
+            $fiscal = array_key_exists('fiscal_rfc', $_POST)
+                ? \Model\Cliente::fiscalDesdePost($_POST)
+                : $cliente->datosFiscales();
 
-            $id = Pedido::crear($cliente, $lineas, $comentarios, $sucursal, $ubicacion);
-            if ($id) {
-                $pedido = Pedido::buscar($id, $cliente->id);
-                flash('exito', "Recibimos tu pedido {$pedido->folio}. Te contactaremos para confirmarlo.");
-                redirigir("/mi-cuenta/pedidos/{$id}");
+            $lineas = Pedido::lineasDesdeFormulario($cantidades, $disponibles);
+            $errores = Pedido::validarLineas($lineas);
+
+            if ($solicitaFactura) {
+                if (!$cliente->actualizarDatosFiscales($fiscal)) {
+                    $erroresFiscales = \Model\Cliente::errores();
+                    if (!$erroresFiscales) {
+                        $erroresFiscales[] = 'No fue posible guardar tus datos fiscales. Inténtalo de nuevo.';
+                    }
+                    $errores[] = 'Revisa tus datos fiscales para poder facturar.';
+                    $abrirModalFiscal = true;
+                }
+            } elseif ($cliente->validarDatosFiscales($fiscal) === []) {
+                // Permite guardar los datos desde «Editar datos fiscales» aunque
+                // todavía no se haya marcado la casilla de factura.
+                $cliente->actualizarDatosFiscales($fiscal);
             }
-            $errores = Pedido::errores();
+
+            if (!$errores) {
+                $id = Pedido::crear($cliente, $lineas, $comentarios, $sucursal, $ubicacion, $solicitaFactura);
+                if ($id) {
+                    $pedido = Pedido::buscar($id, $cliente->id);
+                    flash('exito', "Recibimos tu pedido {$pedido->folio}. Te contactaremos para confirmarlo.");
+                    redirigir("/mi-cuenta/pedidos/{$id}");
+                }
+                $errores = Pedido::errores();
+            }
         } elseif (isset($_GET['desde'])) {
             $anterior = Pedido::buscar((int) $_GET['desde'], $cliente->id);
             if ($anterior) {
@@ -62,14 +89,20 @@ class CuentaController
                 $entrega = Pedido::desglosarEntrega($anterior->comentarios);
                 $sucursal = $entrega['sucursal'] ?? '';
                 $ubicacion = Pedido::normalizarUbicacion($entrega['ubicacion'] ?? '');
+                $solicitaFactura = (bool) $anterior->aplica_iva;
                 $omitidos = count(array_diff_key($cantidades, $disponibles));
                 if ($omitidos) {
                     $errores[] = "{$omitidos} producto(s) del pedido {$anterior->folio} ya no están disponibles y se omitieron.";
+                }
+                if ($solicitaFactura && !$cliente->datosFiscalesCompletos()) {
+                    $abrirModalFiscal = true;
                 }
             }
         } elseif (isset($_GET['producto'])) {
             $cantidades[(int) $_GET['producto']] = 1;
         }
+
+        $fiscalCompleto = $erroresFiscales === [] && $cliente->datosFiscalesCompletos();
 
         $router->render('cuenta/nuevo', [
             'titulo' => 'Nuevo pedido',
@@ -80,8 +113,14 @@ class CuentaController
             'sucursal' => $sucursal,
             'ubicacion' => $ubicacion,
             'errores' => $errores,
+            'descuentoPct' => $cliente->descuento_pct,
+            'solicitaFactura' => $solicitaFactura,
+            'fiscal' => $fiscal,
+            'fiscalCompleto' => $fiscalCompleto,
+            'erroresFiscales' => $erroresFiscales,
+            'abrirModalFiscal' => $abrirModalFiscal,
             'iva' => Pedido::IVA,
-            'script' => ['pedido.js'],
+            'script' => ['pedido.js', 'modal.js'],
         ]);
     }
 
