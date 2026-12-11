@@ -60,7 +60,7 @@ $pasos = [
 <section class="seccion nosotros" id="nosotros" aria-labelledby="nosotros-titulo">
   <div class="contenedor nosotros__grid">
     <div class="nosotros__imagen" data-animar>
-      <img src="<?= img('nosotros.png') ?>" alt="Equipo de Soluciones en Acero trabajando" width="671" height="574" loading="lazy">
+      <img src="<?= img('nosotros.jpg') ?>" alt="Equipo de Soluciones en Acero trabajando" width="1280" height="1062" loading="lazy">
       <div class="nosotros__sello">
         <span class="nosotros__sello-numero"><?= (int) sitio('desde') ?></span>
         <span class="nosotros__sello-texto">en Baja California Sur</span>
